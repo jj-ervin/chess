@@ -27,6 +27,8 @@ class ChessService:
                 game = chess.pgn.read_game(file)
             if game is None or game.errors:
                 raise ValueError(f"Cannot load saved game: {self.path}")
+            game.headers["White"] = "You"
+            game.headers["Black"] = "Stockfish"
             return game
         return self._fresh_game()
 
@@ -34,8 +36,8 @@ class ChessService:
     def _fresh_game() -> chess.pgn.Game:
         game = chess.pgn.Game()
         game.headers["Event"] = "ChatGPT chess board"
-        game.headers["White"] = "White"
-        game.headers["Black"] = "Black"
+        game.headers["White"] = "You"
+        game.headers["Black"] = "Stockfish"
         game.headers["Result"] = "*"
         return game
 
@@ -56,6 +58,8 @@ class ChessService:
             return {
                 "fen": board.fen(),
                 "turn": "White" if board.turn else "Black",
+                "human_color": "White",
+                "opponent": "Stockfish",
                 "pieces": {chess.square_name(sq): piece.symbol() for sq, piece in board.piece_map().items()},
                 "legal_moves": [move.uci() for move in board.legal_moves],
                 "moves": moves,
@@ -66,6 +70,8 @@ class ChessService:
     def play_move(self, move_text: str) -> dict:
         with self.lock:
             board = self.game.end().board()
+            if board.turn != chess.WHITE:
+                raise ValueError("Stockfish plays Black. Start a new game to play as White.")
             try:
                 move = board.parse_uci(move_text)
             except ValueError:
@@ -73,11 +79,24 @@ class ChessService:
                     move = board.parse_san(move_text)
                 except ValueError as exc:
                     raise ValueError(f"Illegal move: {move_text}") from exc
-            self.game.end().add_variation(move)
             board.push(move)
+            reply = self._computer_move(board) if not board.is_game_over() else None
+            self.game.end().add_variation(move)
+            if reply is not None:
+                self.game.end().add_variation(reply)
+                board.push(reply)
             self.game.headers["Result"] = board.result() if board.is_game_over() else "*"
             self._save()
             return self.snapshot()
+
+    @staticmethod
+    def _computer_move(board: chess.Board) -> chess.Move:
+        with chess.engine.SimpleEngine.popen_uci(engine_path(None), timeout=20) as engine:
+            engine.configure({"Skill Level": 5})
+            reply = engine.play(board, chess.engine.Limit(time=0.25)).move
+        if reply not in board.legal_moves:
+            raise ValueError("Stockfish did not return a legal move")
+        return reply
 
     def undo_move(self) -> dict:
         with self.lock:
@@ -85,6 +104,9 @@ class ChessService:
             if last.parent is None:
                 raise ValueError("No move to undo")
             last.parent.remove_variation(last)
+            if last.parent.parent is not None:
+                human_move = self.game.end()
+                human_move.parent.remove_variation(human_move)
             self.game.headers["Result"] = "*"
             self._save()
             return self.snapshot()

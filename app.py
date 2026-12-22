@@ -48,9 +48,9 @@ def tool(name: str, title: str, description: str, properties: dict | None = None
 
 TOOLS = [
     tool("get_game", "Open chess board", "Show the current local chess game, position, legal moves, and PGN. Use this before discussing the game.", read_only=True, show_ui=True),
-    tool("play_move", "Play move", "Play a legal move in the current game in SAN (Nf3) or UCI (g1f3) notation. The game is saved automatically.",
+    tool("play_move", "Play move", "Play a legal White move in SAN (Nf3) or UCI (g1f3) notation. Stockfish automatically replies as Black, and both moves are saved.",
          {"move": {"type": "string", "minLength": 2}}, ["move"]),
-    tool("undo_move", "Undo move", "Undo the most recent move in the current game."),
+    tool("undo_move", "Undo turn", "Undo the player's move and Stockfish's reply."),
     tool("new_game", "Start new game", "Archive the current game and start a new one."),
     tool("analyze_position", "Analyze current position", "Use local Stockfish to evaluate the current game position and show the best move and main line.",
          {"depth": {"type": "integer", "minimum": 1, "maximum": 20}}, read_only=True),

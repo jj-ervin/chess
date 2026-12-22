@@ -129,7 +129,8 @@
 
   function render() {
     if (!game) return;
-    turnEl.textContent = game.result === '*' ? `${game.turn} to move` : `Game over: ${game.result}`;
+    turnEl.textContent = game.result !== '*' ? `Game over: ${game.result}`
+      : game.turn === 'White' ? 'Your move · White (Stockfish plays Black)' : 'Stockfish to move · Black';
     boardEl.replaceChildren();
     for (let rank=8; rank>=1; rank--) for (let file=0; file<8; file++) {
       const square = files[file] + rank;
@@ -153,7 +154,7 @@
   async function action(name, args={}) {
     if (busy) return;
     busy = true;
-    statusEl.textContent = 'Working…';
+    statusEl.textContent = name === 'play_move' ? 'Stockfish is thinking…' : 'Working…';
     try {
       update(await call(name,args));
       statusEl.textContent = '';

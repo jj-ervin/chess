@@ -13,7 +13,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Double-click `start_chess.cmd` to open the board, or run `.\.venv\Scripts\python.exe app.py` and visit `http://127.0.0.1:8787/board`. Keep the server window open while playing. Move by selecting a piece and then a destination square. The current game is saved to `data/current_game.pgn` after each move. Starting a new game archives the previous game under `data/games/`. Those personal game files are ignored by Git.
+Double-click `start_chess.cmd` to open the board, or run `.\.venv\Scripts\python.exe app.py` and visit `http://127.0.0.1:8787/board`. Keep the server window open while playing. You play White: select a piece and then a destination square, and Stockfish (Skill Level 5) automatically replies as Black. Undo takes back both moves in the turn. The current game is saved to `data/current_game.pgn` after each turn. Starting a new game archives the previous game under `data/games/`. Those personal game files are ignored by Git.
 
 The same server exposes `http://127.0.0.1:8787/mcp` with `get_game`, `play_move`, `undo_move`, `new_game`, and `analyze_position` tools plus an interactive board resource. A private Secure MCP Tunnel can connect it to ChatGPT without opening an inbound port. ChatGPT connection requires a configured tunnel and local `tunnel-client` process; the browser board works without them. See [OpenAI's Secure MCP Tunnel guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) for tunnel setup and ChatGPT plugin connection.
 
