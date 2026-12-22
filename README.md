@@ -17,6 +17,8 @@ Double-click `start_chess.cmd` to open the board, or run `.\.venv\Scripts\python
 
 The same server exposes `http://127.0.0.1:8787/mcp` with `get_game`, `play_move`, `undo_move`, `new_game`, and `analyze_position` tools plus an interactive board resource. A private Secure MCP Tunnel can connect it to ChatGPT without opening an inbound port. ChatGPT connection requires a configured tunnel and local `tunnel-client` process; the browser board works without them. See [OpenAI's Secure MCP Tunnel guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) for tunnel setup and ChatGPT plugin connection.
 
+For the connected launcher on this Windows setup, the private tunnel profile and verified ARM64 tunnel client live in `.tools/` and are ignored by Git. Create a **Restricted** runtime API key in [Platform Runtime API keys](https://platform.openai.com/settings/organization/api-keys) with **Tunnels Read + Use**. Copy it, then run `powershell -File .\save_runtime_key.ps1 -FromClipboard` once. This encrypts the key for the current Windows user in `.tools/`; it is never committed. Double-click `start_connected.cmd` to run the board and tunnel together. Close it with Ctrl+C. In ChatGPT Plugins, add a custom MCP server using the existing private **Local Chess** tunnel, then install the resulting private plugin and open its chess board tool in chat.
+
 ## Analyze a position
 
 ```powershell
