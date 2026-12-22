@@ -22,6 +22,8 @@
     .controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
     .controls button { background: #335f57; color: white; border: 1px solid #538b7e; border-radius: 6px; padding: 9px 12px; cursor: pointer; }
     .controls button:hover { background: #43786e; }
+    .controls label { display: flex; align-items: center; gap: 6px; }
+    .controls [hidden] { display: none; }
     #status { min-height: 1.5em; color: #e5c671; }
     #moves { line-height: 1.7; background: #222831; padding: 12px; border-radius: 7px; min-height: 50px; }
     #analysis { white-space: pre-wrap; background: #222831; padding: 12px; border-radius: 7px; min-height: 80px; }
@@ -40,6 +42,8 @@
       <button id="undo" type="button">Undo move</button>
       <button id="new" type="button">New game</button>
       <button id="analyze" type="button">Analyze position</button>
+      <button id="help" type="button" hidden>Ask ChatGPT</button>
+      <label id="auto-coach-label" hidden><input id="auto-coach" type="checkbox"> Coach after each move</label>
     </div>
     <p id="status" role="status"></p>
   </section>
@@ -58,12 +62,24 @@
   const movesEl = document.querySelector('#moves');
   const analysisEl = document.querySelector('#analysis');
   const pgnEl = document.querySelector('#pgn');
+  const helpEl = document.querySelector('#help');
+  const autoCoachEl = document.querySelector('#auto-coach');
   const files = 'abcdefgh';
   const glyphs = { K:'♔', Q:'♕', R:'♖', B:'♗', N:'♘', P:'♙', k:'♚', q:'♛', r:'♜', b:'♝', n:'♞', p:'♟' };
   let game = null;
   let selected = null;
   let busy = false;
   const inChat = window.parent !== window;
+  helpEl.hidden = !inChat;
+  document.querySelector('#auto-coach-label').hidden = !inChat;
+  if (inChat) {
+    try { autoCoachEl.checked = localStorage.getItem('chess-auto-coach') === 'true'; }
+    catch { /* Storage may be unavailable in some hosts. */ }
+    autoCoachEl.addEventListener('change', () => {
+      try { localStorage.setItem('chess-auto-coach', String(autoCoachEl.checked)); }
+      catch { /* Coaching still works for this board. */ }
+    });
+  }
   let requestId = 0;
   const pending = new Map();
 
@@ -116,6 +132,19 @@
     }}, '*');
   }
 
+  async function askChatGPT() {
+    if (!inChat || !game) return;
+    statusEl.textContent = 'Asking ChatGPT…';
+    const prompt = `Coach me on my current Local Chess game. I play White and Stockfish plays Black. Current FEN: ${game.fen}. Moves: ${game.moves.join(' ') || 'none yet'}. Explain the position and suggest two or three plans for my next move, with reasons. Do not play a move for me.`;
+    try {
+      await ready;
+      await rpc('ui/message', {role:'user', content:[{type:'text', text:prompt}]});
+      statusEl.textContent = '';
+    } catch (error) {
+      statusEl.textContent = error.message || 'Could not ask ChatGPT from this board.';
+    }
+  }
+
   function update(data) {
     if (data.game) {
       game = data.game;
@@ -158,6 +187,7 @@
     try {
       update(await call(name,args));
       statusEl.textContent = '';
+      if (name === 'play_move' && autoCoachEl.checked) await askChatGPT();
     } catch (error) {
       statusEl.textContent = error.message || String(error);
     } finally { busy = false; }
@@ -183,6 +213,7 @@
   document.querySelector('#undo').addEventListener('click', () => action('undo_move'));
   document.querySelector('#new').addEventListener('click', () => { if (confirm('Archive this game and start a new one?')) action('new_game'); });
   document.querySelector('#analyze').addEventListener('click', () => action('analyze_position',{depth:10}));
+  helpEl.addEventListener('click', () => { if (!busy) askChatGPT(); });
   action('get_game');
 </script>
 </body>
