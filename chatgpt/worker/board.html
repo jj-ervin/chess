@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Chess</title>
+    <style>
+      :root {
+        font-family: system-ui, sans-serif;
+        color: #edf3ec;
+        background: #16221d;
+        font-size: 17px;
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        padding-bottom: max(24px, env(safe-area-inset-bottom));
+      }
+      main {
+        max-width: 1060px;
+        margin: auto;
+        display: grid;
+        grid-template-columns: minmax(280px, 580px) minmax(240px, 1fr);
+        gap: 24px;
+      }
+      h1 {
+        font-size: 1.5rem;
+        margin: 0 0 10px;
+      }
+      h2 {
+        font-size: 1.2rem;
+        margin: 0 0 12px;
+      }
+      p {
+        line-height: 1.5;
+        margin: 9px 0;
+      }
+      button,
+      input,
+      textarea,
+      select {
+        font: inherit;
+      }
+      button {
+        min-height: 46px;
+        padding: 9px 13px;
+        border: 1px solid #6d9381;
+        background: #284e3e;
+        color: #fff;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: wait;
+      }
+      button:hover:enabled {
+        background: #386b53;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible,
+      select:focus-visible {
+        outline: 3px solid #94bdff;
+        outline-offset: 2px;
+      }
+      .secondary {
+        background: transparent;
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 9px;
+        margin: 14px 0;
+      }
+      .controls label {
+        display: flex;
+        gap: 9px;
+        align-items: center;
+        line-height: 1.4;
+      }
+      .board-wrap {
+        display: grid;
+        grid-template-columns: 20px 1fr;
+        grid-template-rows: 1fr 22px;
+        gap: 3px;
+      }
+      #ranks {
+        display: grid;
+        grid-template-rows: repeat(8, 1fr);
+        align-items: center;
+        text-align: center;
+        font-size: 14px;
+      }
+      #files {
+        grid-column: 2;
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        text-align: center;
+        font-size: 14px;
+      }
+      #board {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        aspect-ratio: 1;
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 5px 22px #0003;
+      }
+      .square {
+        position: relative;
+        min-height: 0;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        aspect-ratio: 1;
+        display: grid;
+        place-items: center;
+        background: #e8e0c8;
+      }
+      .square.dark {
+        background: #85a99a;
+      }
+      .square:hover:enabled {
+        background: #b2c5a1;
+      }
+      .piece {
+        font-family: Georgia, "Noto Sans Symbols 2", serif;
+        font-size: clamp(25px, 7vw, 56px);
+        line-height: 1;
+      }
+      .white-piece {
+        color: #fffdee;
+        -webkit-text-stroke: 1px #142a20;
+        text-shadow: 0 1px 2px #142a20;
+      }
+      .black-piece {
+        color: #13291f;
+        text-shadow: 0 1px 1px #fff;
+      }
+      .square.selected {
+        box-shadow: inset 0 0 0 4px #aa6500;
+      }
+      .square.target:after {
+        content: "";
+        position: absolute;
+        width: 24%;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: #245d488a;
+      }
+      .square.capture:after {
+        width: 88%;
+        background: transparent;
+        border: 3px solid #245d488a;
+      }
+      .square.plan {
+        outline: 4px solid #175fc6;
+        outline-offset: -4px;
+      }
+      .square.reply {
+        border: 3px dashed #a52b46;
+      }
+      #status {
+        min-height: 1.5rem;
+        color: #ffe2a5;
+      }
+      #turn {
+        min-height: 1.7rem;
+      }
+      #preview-label {
+        color: #b8d3ff;
+        font-weight: 600;
+      }
+      .panel {
+        background: #203229;
+        padding: 17px;
+        border: 1px solid #3d594b;
+        border-radius: 12px;
+        margin-bottom: 16px;
+      }
+      .muted {
+        color: #b6cbbb;
+        font-size: 0.9rem;
+      }
+      textarea,
+      input[type="text"],
+      select {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #6d9381;
+        border-radius: 7px;
+        background: #14241b;
+        color: #fff;
+      }
+      textarea {
+        resize: vertical;
+        min-height: 90px;
+      }
+      label.field {
+        display: block;
+        margin: 12px 0 6px;
+      }
+      #analysis-line {
+        line-height: 1.7;
+      }
+      #threats {
+        padding-left: 21px;
+        line-height: 1.5;
+      }
+      summary {
+        cursor: pointer;
+        padding: 5px 0;
+        font-weight: 600;
+      }
+      details {
+        margin: 14px 0;
+      }
+      #moves,
+      #learning {
+        line-height: 1.7;
+        overflow-wrap: anywhere;
+      }
+      #question {
+        margin-top: 9px;
+      }
+      #standalone-note {
+        border-left: 3px solid #90bda6;
+        padding-left: 12px;
+      }
+      dialog {
+        max-width: min(420px, 94vw);
+        border: 1px solid #8dbba2;
+        border-radius: 12px;
+        background: #203229;
+        color: #fff;
+      }
+      dialog::backdrop {
+        background: #0008;
+      }
+      #promotion .controls {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      #notes-status {
+        color: #ffe2a5;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 760px) {
+        main {
+          grid-template-columns: 1fr;
+          gap: 10px;
+        }
+        body {
+          padding: 12px;
+        }
+        .piece {
+          font-size: clamp(25px, 9vw, 51px);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section>
+        <h1>Chess</h1>
+        <p id="turn">Loading your game…</p>
+        <p id="preview-label" hidden></p>
+        <div class="board-wrap">
+          <div id="ranks" aria-hidden="true">
+            <span>8</span><span>7</span><span>6</span><span>5</span
+            ><span>4</span><span>3</span><span>2</span><span>1</span>
+          </div>
+          <div id="board" aria-label="Chess practice board"></div>
+          <div id="files" aria-hidden="true">
+            <span>a</span><span>b</span><span>c</span><span>d</span
+            ><span>e</span><span>f</span><span>g</span><span>h</span>
+          </div>
+        </div>
+        <div class="controls">
+          <button id="discuss">Discuss strategy</button
+          ><button id="test" class="secondary">Test a move</button
+          ><button id="return" class="secondary" hidden>Return to game</button
+          ><button id="undo" class="secondary">Undo turn</button
+          ><button id="new" class="secondary">New game</button>
+        </div>
+        <div class="controls">
+          <label id="auto-label" hidden
+            ><input id="auto" type="checkbox" /> Coach after each turn</label
+          ><button id="refresh" class="secondary">Refresh</button>
+        </div>
+        <p id="status" role="status" aria-live="polite"></p>
+        <p id="standalone-note" hidden>
+          For conversation coaching, open the Chess plugin in ChatGPT. This
+          board and its saved game are shared with the plugin.
+        </p>
+      </section>
+      <section>
+        <div class="panel">
+          <h2>Position and ideas</h2>
+          <div id="analysis">
+            Discuss the position to get a checked Stockfish line and talk
+            through your plan.
+          </div>
+          <ul id="threats"></ul>
+          <label class="field" for="question"
+            >What would you like to explore?</label
+          ><input
+            id="question"
+            type="text"
+            placeholder="Could I get my knight behind those pawns?"
+          />
+          <p class="muted">
+            Blue outlines show the engine move. Red dashes show its expected
+            reply.
+          </p>
+        </div>
+        <details class="panel">
+          <summary>My strategy</summary>
+          <label class="field" for="style">How I like to play</label
+          ><textarea id="style"></textarea
+          ><label class="field" for="plan">Working plan</label
+          ><textarea id="plan"></textarea
+          ><label class="field" for="goals">Practice goals, one per line</label
+          ><textarea id="goals"></textarea>
+          <div class="controls"><button id="save">Save strategy</button></div>
+          <p id="notes-status" role="status"></p>
+          <div id="learning"></div>
+        </details>
+        <details class="panel">
+          <summary>Moves</summary>
+          <p id="moves"></p>
+          <button id="copy" class="secondary">Copy PGN</button>
+        </details>
+        <details class="panel">
+          <summary>Saved games</summary>
+          <label class="field" for="saved">Choose a game</label
+          ><select id="saved"></select>
+          <div class="controls">
+            <button id="resume" class="secondary">Resume game</button>
+          </div>
+          <label class="field" for="depth">Stockfish reply search</label
+          ><select id="depth">
+            <option value="4">Depth 4</option>
+            <option value="6" selected>Depth 6</option>
+            <option value="10">Depth 10</option>
+            <option value="12">Depth 12</option>
+          </select>
+          <p class="muted">
+            The selected reply depth applies to the next new game. Coaching uses
+            depth 12.
+          </p>
+        </details>
+      </section>
+    </main>
+    <dialog id="promotion">
+      <h2>Promote your pawn</h2>
+      <div class="controls">
+        <button data-promotion="q">Queen</button
+        ><button data-promotion="r">Rook</button
+        ><button data-promotion="b">Bishop</button
+        ><button data-promotion="n">Knight</button>
+      </div>
+      <button id="cancel-promotion" class="secondary">Cancel</button>
+    </dialog>
+    <script type="module">
+      const $ = (selector) => document.querySelector(selector);
+      const glyphs = {
+        K: "♔",
+        Q: "♕",
+        R: "♖",
+        B: "♗",
+        N: "♘",
+        P: "♙",
+        k: "♚",
+        q: "♛",
+        r: "♜",
+        b: "♝",
+        n: "♞",
+        p: "♟",
+      };
+      const names = {
+        k: "king",
+        q: "queen",
+        r: "rook",
+        b: "bishop",
+        n: "knight",
+        p: "pawn",
+      };
+      let game = null,
+        analysis = null,
+        preview = null,
+        selected = null,
+        testing = false,
+        busy = false,
+        inChat = false,
+        notesDirty = false;
+      let requestId = 0;
+      const pending = new Map();
+      window.addEventListener("message", (event) => {
+        if (event.source !== window.parent || event.data?.jsonrpc !== "2.0")
+          return;
+        const message = event.data;
+        if (pending.has(message.id)) {
+          const item = pending.get(message.id);
+          pending.delete(message.id);
+          clearTimeout(item.timer);
+          message.error
+            ? item.reject(
+                new Error(
+                  message.error.message ||
+                    "ChatGPT could not complete the request.",
+                ),
+              )
+            : item.resolve(message.result);
+        } else if (
+          message.method === "ui/notifications/tool-result" &&
+          message.params?.structuredContent?.game
+        )
+          update(message.params.structuredContent);
+        else if (message.method === "ui/notifications/host-context-changed")
+          applyHost(message.params);
+      });
+      function rpc(method, params, timeout = 35000) {
+        return new Promise((resolve, reject) => {
+          const id = ++requestId;
+          const timer = setTimeout(() => {
+            pending.delete(id);
+            reject(new Error("The connection timed out. Try again."));
+          }, timeout);
+          pending.set(id, { resolve, reject, timer });
+          window.parent.postMessage(
+            { jsonrpc: "2.0", id, method, params },
+            "*",
+          );
+        });
+      }
+      function applyHost(context) {
+        const insets = context?.safeAreaInsets;
+        if (insets)
+          document.body.style.paddingBottom = `${Math.max(24, insets.bottom || 0)}px`;
+      }
+      async function initialize() {
+        if (window.parent !== window) {
+          try {
+            const host = await rpc(
+              "ui/initialize",
+              {
+                appInfo: { name: "chess", version: "0.1.0" },
+                appCapabilities: {
+                  availableDisplayModes: ["inline", "fullscreen"],
+                },
+                protocolVersion: "2026-01-26",
+              },
+              2500,
+            );
+            inChat = true;
+            applyHost(host.hostContext);
+            window.parent.postMessage(
+              {
+                jsonrpc: "2.0",
+                method: "ui/notifications/initialized",
+                params: {},
+              },
+              "*",
+            );
+          } catch {
+            inChat = false;
+          }
+        }
+        $("#auto-label").hidden = !inChat;
+        $("#standalone-note").hidden = inChat;
+        try {
+          $("#auto").checked =
+            localStorage.getItem("chess-auto-coach") === "true";
+        } catch {}
+        await perform("get_game");
+      }
+      async function call(name, args = {}) {
+        if (inChat) {
+          const response = await rpc("tools/call", { name, arguments: args });
+          if (response.isError)
+            throw new Error(
+              response.content?.[0]?.text || "Chess action failed.",
+            );
+          return response.structuredContent;
+        }
+        const response = await fetch(
+          name === "get_game" ? "/api/game" : "/api/action",
+          name === "get_game"
+            ? {}
+            : {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name, arguments: args }),
+              },
+        );
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Chess action failed.");
+        return data;
+      }
+      function shareContext() {
+        if (!inChat || !game) return;
+        rpc("ui/update-model-context", {
+          structuredContent: { game, analysis, preview },
+        }).catch(() => {});
+      }
+      function update(data) {
+        if (game && data.game.revision < game.revision) return;
+        const changed = game?.fen !== data.game.fen;
+        game = data.game;
+        preview = data.preview || null;
+        if (changed || data.preview) selected = null;
+        if (changed || data.preview || data.analysis)
+          analysis = data.analysis || null;
+        if (analysis?.fen !== (preview?.fen || game.fen)) analysis = null;
+        testing = false;
+        if (!notesDirty) {
+          $("#style").value = game.strategy.style;
+          $("#plan").value = game.strategy.working_plan;
+          $("#goals").value = game.strategy.goals.join("\n");
+        }
+        $("#depth").value = String(game.reply_depth);
+        render();
+        shareContext();
+      }
+      function render() {
+        if (!game) return;
+        const position = preview || game;
+        $("#turn").textContent = preview
+          ? `Testing a variation · ${position.turn} to move`
+          : game.result !== "*"
+            ? `Game over · ${game.result}`
+            : "Your turn · White. Stockfish plays Black.";
+        $("#preview-label").hidden = !preview;
+        $("#preview-label").textContent = preview
+          ? `Test line: ${preview.tested_line.join(" ")}. Your saved game is unchanged.`
+          : "";
+        $("#return").hidden = !preview;
+        $("#test").textContent = testing
+          ? "Choose a move to test"
+          : "Test a move";
+        $("#board").replaceChildren();
+        const first = analysis?.steps[0]?.uci,
+          reply = analysis?.steps[1]?.uci;
+        for (let rank = 8; rank >= 1; rank--)
+          for (let file = 0; file < 8; file++) {
+            const square = String.fromCharCode(97 + file) + rank,
+              piece = position.pieces[square];
+            const button = document.createElement("button");
+            button.className = `square ${(rank + file) % 2 ? "" : "dark"}`;
+            button.dataset.square = square;
+            button.type = "button";
+            button.disabled = busy || !!preview || game.result !== "*";
+            button.setAttribute(
+              "aria-label",
+              `${square} ${piece ? `${piece === piece.toUpperCase() ? "White" : "Black"} ${names[piece.toLowerCase()]}` : "empty"}`,
+            );
+            if (selected === square) button.classList.add("selected");
+            if (
+              selected &&
+              game.legal_moves.some(
+                (move) => move.from === selected && move.to === square,
+              )
+            )
+              button.classList.add(piece ? "capture" : "target");
+            if (
+              first &&
+              [first.slice(0, 2), first.slice(2, 4)].includes(square)
+            )
+              button.classList.add("plan");
+            if (
+              reply &&
+              [reply.slice(0, 2), reply.slice(2, 4)].includes(square)
+            )
+              button.classList.add("reply");
+            const span = document.createElement("span");
+            span.className = `piece ${piece && piece === piece.toUpperCase() ? "white-piece" : "black-piece"}`;
+            span.textContent = glyphs[piece] || "";
+            span.setAttribute("aria-hidden", "true");
+            button.append(span);
+            $("#board").append(button);
+          }
+        $("#analysis").replaceChildren();
+        if (analysis?.steps.length) {
+          const p = document.createElement("p");
+          p.id = "analysis-line";
+          p.textContent = analysis.steps
+            .slice(0, 6)
+            .map((step) => `${step.side}: ${step.san}`)
+            .join(" · ");
+          const score = document.createElement("p");
+          score.textContent =
+            analysis.mate_white !== null
+              ? `Mate in ${Math.abs(analysis.mate_white)} for ${analysis.mate_white > 0 ? "White" : "Black"}`
+              : `${analysis.evaluation_white >= 0 ? "+" : ""}${analysis.evaluation_white.toFixed(2)} pawns · White perspective`;
+          const meta = document.createElement("p");
+          meta.className = "muted";
+          meta.textContent = `${analysis.engine} · depth ${analysis.depth}`;
+          $("#analysis").append(p, score, meta);
+        } else
+          $("#analysis").textContent =
+            game.result !== "*"
+              ? "Game complete. We can discuss the game and record what you learned."
+              : "Discuss the position to get a checked Stockfish line and talk through your plan.";
+        $("#threats").replaceChildren();
+        if (!preview)
+          for (const threat of game.threats) {
+            const li = document.createElement("li");
+            li.textContent =
+              typeof threat === "string"
+                ? threat
+                : `${threat.attacked_by.join(" and ")} attacks ${threat.piece}.`;
+            $("#threats").append(li);
+          }
+        $("#moves").textContent =
+          game.moves
+            .map((move, i) => (i % 2 === 0 ? `${i / 2 + 1}. ${move}` : move))
+            .join(" ") || "No moves yet.";
+        $("#learning").replaceChildren();
+        for (const observation of game.strategy.observations.slice(-5)) {
+          const p = document.createElement("p");
+          p.textContent = observation.text;
+          $("#learning").append(p);
+        }
+        const chosen = $("#saved").value;
+        $("#saved").replaceChildren();
+        const blank = document.createElement("option");
+        blank.value = "";
+        blank.textContent = "Choose a saved game";
+        $("#saved").append(blank);
+        for (const saved of game.archives.slice().reverse()) {
+          const option = document.createElement("option");
+          option.value = saved.id;
+          option.textContent = `${saved.date.slice(0, 10)} · ${Math.ceil(saved.move_count / 2)} moves · ${saved.result}`;
+          $("#saved").append(option);
+        }
+        $("#saved").value = chosen;
+        document
+          .querySelectorAll("button,input,textarea,select")
+          .forEach((el) => {
+            if (!el.closest("#board")) el.disabled = busy;
+          });
+        $("#undo").disabled = busy || !game.moves.length;
+        $("#test").disabled = busy || !!preview || game.result !== "*";
+        $("#resume").disabled = busy || !game.archives.length;
+      }
+      async function sendCoachingQuestion() {
+        if (!inChat) {
+          $("#status").textContent =
+            "Open the Chess plugin in ChatGPT to discuss this position.";
+          return;
+        }
+        shareContext();
+        const question =
+          $("#question").value.trim() ||
+          "Help me form a plan that fits my playing style. Explain the threats, tradeoffs, and expected replies, then help me test an idea.";
+        const text = `${question}\nUse our Chess tools to read the current game and strategy notes. Current revision ${game.revision}. ${preview ? `We are testing ${preview.tested_line.join(" ")}. Use test_line to continue exploring this practice variation.` : "Use Stockfish analysis for tactical suggestions."} Keep this discussion in our current conversation and do not play a move until I choose it.`;
+        await rpc("ui/message", {
+          role: "user",
+          content: [{ type: "text", text }],
+          _meta: { "openai/message": { target: "active", send: true } },
+        });
+        $("#question").value = "";
+      }
+      async function perform(name, args = {}, discuss = false) {
+        if (busy) return;
+        busy = true;
+        render();
+        $("#status").textContent =
+          name === "play_move" ? "Stockfish is replying…" : "Working…";
+        try {
+          const data = await call(name, args);
+          update(data);
+          if (name === "save_strategy") {
+            notesDirty = false;
+            $("#notes-status").textContent = "Strategy saved.";
+          }
+          if (name === "play_move" && $("#auto").checked && inChat) {
+            if (game.result === "*")
+              update(
+                await call("analyze_position", { revision: game.revision }),
+              );
+            await sendCoachingQuestion();
+          } else if (discuss) await sendCoachingQuestion();
+          $("#status").textContent = "";
+        } catch (error) {
+          $("#status").textContent = error.message || String(error);
+          if (/game changed/i.test(error.message || "")) {
+            try {
+              update(await call("get_game"));
+            } catch {}
+          }
+        } finally {
+          busy = false;
+          render();
+        }
+      }
+      async function promote(candidates) {
+        if (candidates.length === 1) return candidates[0].uci;
+        const dialog = $("#promotion");
+        dialog.returnValue = "";
+        dialog.showModal();
+        return new Promise((resolve) =>
+          dialog.addEventListener(
+            "close",
+            () =>
+              resolve(
+                candidates.find((move) => move.promotion === dialog.returnValue)
+                  ?.uci || null,
+              ),
+            { once: true },
+          ),
+        );
+      }
+      $("#board").addEventListener("click", async (event) => {
+        if (busy || preview || !game || game.result !== "*") return;
+        const square = event.target.closest("[data-square]")?.dataset.square;
+        if (!square) return;
+        const candidates = game.legal_moves.filter(
+          (move) => move.from === selected && move.to === square,
+        );
+        if (candidates.length) {
+          const move = await promote(candidates);
+          if (!move) return;
+          selected = null;
+          return testing
+            ? perform("test_line", { moves: [move], revision: game.revision })
+            : perform("play_move", { move, revision: game.revision });
+        }
+        const piece = game.pieces[square];
+        selected =
+          piece && piece === piece.toUpperCase() && square !== selected
+            ? square
+            : null;
+        render();
+      });
+      $("#promotion").addEventListener("click", (event) => {
+        if (event.target.dataset.promotion)
+          $("#promotion").close(event.target.dataset.promotion);
+      });
+      $("#cancel-promotion").onclick = () => $("#promotion").close("");
+      $("#discuss").onclick = () =>
+        preview
+          ? (async () => {
+              try {
+                await sendCoachingQuestion();
+              } catch (error) {
+                $("#status").textContent = error.message;
+              }
+            })()
+          : perform("analyze_position", { revision: game.revision }, true);
+      $("#test").onclick = () => {
+        testing = !testing;
+        selected = null;
+        render();
+        $("#status").textContent = testing
+          ? "Choose a White move to test. Your played game will stay saved."
+          : "";
+      };
+      $("#return").onclick = () => {
+        preview = null;
+        analysis = null;
+        render();
+        shareContext();
+      };
+      $("#undo").onclick = () =>
+        perform("undo_turn", { revision: game.revision });
+      $("#new").onclick = () =>
+        perform("new_game", {
+          revision: game.revision,
+          reply_depth: Number($("#depth").value),
+        });
+      $("#refresh").onclick = () => perform("get_game");
+      $("#resume").onclick = () => {
+        if ($("#saved").value)
+          perform("restore_game", {
+            revision: game.revision,
+            game_id: $("#saved").value,
+          });
+      };
+      for (const field of ["#style", "#plan", "#goals"])
+        $(field).addEventListener("input", () => {
+          notesDirty = true;
+          $("#notes-status").textContent = "Unsaved strategy edits";
+        });
+      $("#save").onclick = () =>
+        perform("save_strategy", {
+          revision: game.revision,
+          style: $("#style").value,
+          working_plan: $("#plan").value,
+          goals: $("#goals")
+            .value.split("\n")
+            .map((s) => s.trim())
+            .filter(Boolean),
+        });
+      $("#copy").onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(game.pgn);
+          $("#status").textContent = "PGN copied.";
+        } catch {
+          $("#status").textContent =
+            "Clipboard unavailable. Ask the coach to show the PGN.";
+        }
+      };
+      $("#auto").addEventListener("change", () => {
+        try {
+          localStorage.setItem("chess-auto-coach", String($("#auto").checked));
+        } catch {}
+      });
+      initialize().catch((error) => {
+        $("#status").textContent = error.message || "Could not open your game.";
+      });
+      setInterval(async () => {
+        if (
+          !game ||
+          busy ||
+          testing ||
+          preview ||
+          notesDirty ||
+          document.hidden
+        )
+          return;
+        try {
+          const data = await call("get_game");
+          if (data.game.revision > game.revision) update(data);
+        } catch {
+          /* Keep the last confirmed board until a successful refresh. */
+        }
+      }, 8000);
+    </script>
+  </body>
+</html>
