@@ -14,13 +14,26 @@
     #board { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr)); width: 100%; aspect-ratio: 1; border: 5px solid #4b382c; border-radius: 8px; overflow: hidden; }
     .square { min-width: 0; min-height: 0; border: 0; padding: 0; font-size: clamp(22px, 5.2vw, 52px); line-height: 1; cursor: pointer; display: grid; place-items: center; position: relative; }
     .light { background: #E8E3D3; color: #1d2229; }
-    .dark { background: #D7DEE2; color: #1d2229; }
+    .dark { background: #8dada3; color: #1d2229; }
+    .coordinate { position: absolute; font: 700 12px system-ui; left: 3px; bottom: 2px; color: #17251f; }
+    .white-piece { color: #fff; -webkit-text-stroke: 1px #18221e; }
+    .black-piece { color: #17221d; text-shadow: 0 1px 1px #fff; }
+    .square.plan { outline: 4px solid #064fce; outline-offset: -5px; }
+    .square.reply { border: 3px dashed #a52b46; }
+    .plan-card { border: 1px solid #67756f; background: #222831; padding: 14px; border-radius: 8px; margin: 12px 0; }
+    .plan-card.active { border-color: #88b7ff; }
+    .plan-card h3 { margin: 0 0 8px; }
+    .plan-card button { font: inherit; padding: 9px 12px; border-radius: 6px; cursor: pointer; }
+    #coaching { font-size: 1.05rem; line-height: 1.5; }
+    #coaching ul { padding-left: 22px; }
+    #coaching-meta { color: #c8d5cf; }
+    button:disabled { opacity: .6; cursor: wait; }
     .square.selected { box-shadow: inset 0 0 0 5px #e5b94c; }
     .square.target::after { content: ""; width: 25%; aspect-ratio: 1; border-radius: 50%; background: #236e63a8; position: absolute; }
     .square.target:has(span:not(:empty))::after { width: 80%; background: transparent; border: 5px solid #236e63a8; }
     .piece { z-index: 1; text-shadow: 0 1px 2px #0008; }
     .controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-    .controls button { background: #335f57; color: white; border: 1px solid #538b7e; border-radius: 6px; padding: 9px 12px; cursor: pointer; }
+    .controls button { font: inherit; background: #335f57; color: white; border: 1px solid #538b7e; border-radius: 6px; padding: 9px 12px; cursor: pointer; }
     .controls button:hover { background: #43786e; }
     .controls label { display: flex; align-items: center; gap: 6px; }
     .controls [hidden] { display: none; }
@@ -39,15 +52,20 @@
     <p id="turn">Loading game…</p>
     <div id="board" aria-label="Chess board"></div>
     <div class="controls">
-      <button id="undo" type="button">Undo move</button>
+      <button id="undo" type="button">Undo turn</button>
       <button id="new" type="button">New game</button>
       <button id="analyze" type="button">Analyze position</button>
+      <button id="coach" type="button">What’s my plan?</button>
+      <label><input id="local-coach" type="checkbox"> Show plans after each turn</label>
       <button id="help" type="button" hidden>Ask ChatGPT</button>
       <label id="auto-coach-label" hidden><input id="auto-coach" type="checkbox"> Coach after each move</label>
     </div>
     <p id="status" role="status"></p>
   </section>
   <section>
+    <h2>Your plan</h2>
+    <div id="coaching" aria-live="polite">Select “What’s my plan?” to compare moves checked by Stockfish.</div>
+    <p id="coaching-meta"></p>
     <h2>Moves</h2>
     <div id="moves"></div>
     <h2>Stockfish</h2>
@@ -64,11 +82,16 @@
   const pgnEl = document.querySelector('#pgn');
   const helpEl = document.querySelector('#help');
   const autoCoachEl = document.querySelector('#auto-coach');
+  const localCoachEl = document.querySelector('#local-coach');
+  const coachingEl = document.querySelector('#coaching');
+  const coachingMetaEl = document.querySelector('#coaching-meta');
   const files = 'abcdefgh';
   const glyphs = { K:'♔', Q:'♕', R:'♖', B:'♗', N:'♘', P:'♙', k:'♚', q:'♛', r:'♜', b:'♝', n:'♞', p:'♟' };
   let game = null;
   let selected = null;
   let busy = false;
+  let coaching = null;
+  let activePlan = null;
   const inChat = window.parent !== window;
   helpEl.hidden = !inChat;
   document.querySelector('#auto-coach-label').hidden = !inChat;
@@ -135,7 +158,7 @@
   async function askChatGPT() {
     if (!inChat || !game) return;
     statusEl.textContent = 'Asking ChatGPT…';
-    const prompt = `Coach me on my current Local Chess game. I play White and Stockfish plays Black. Current FEN: ${game.fen}. Moves: ${game.moves.join(' ') || 'none yet'}. Explain the position and suggest two or three plans for my next move, with reasons. Do not play a move for me.`;
+    const prompt = `Coach me on my current Local Chess game. I play White and Stockfish plays Black. Call coach_position to verify the latest position and candidate moves with Stockfish before giving advice. The board currently shows FEN: ${game.fen}. Moves: ${game.moves.join(' ') || 'none yet'}. Explain the plans in plain language, including the opponent's reply and any attacked pieces. Do not play a move for me.`;
     try {
       await ready;
       await rpc('ui/message', {role:'user', content:[{type:'text', text:prompt}]});
@@ -146,14 +169,80 @@
   }
 
   function update(data) {
-    if (data.game) {
-      game = data.game;
+    const nextGame = data.game || data;
+    if (game?.fen !== nextGame.fen) {
+      coaching = null;
+      activePlan = null;
+      analysisEl.textContent = 'Select “Analyze position” to get a local engine evaluation.';
+    }
+    game = nextGame;
+    if (data.analysis?.fen === game.fen) {
       const a = data.analysis;
       analysisEl.textContent = `${a.engine} (depth ${a.depth})\nEvaluation: ${a.evaluation}\nBest move: ${a.best_move || 'none'}\nMain line: ${a.main_line || 'game over'}`;
-    } else game = data;
+    }
+    if (data.coaching?.fen === game.fen) {
+      coaching = data.coaching;
+      activePlan = coaching.plans.length ? 0 : null;
+    }
     selected = null;
     render();
+    renderCoaching();
     shareContext();
+  }
+
+  function renderCoaching() {
+    coachingEl.replaceChildren();
+    coachingMetaEl.textContent = '';
+    if (!coaching) {
+      coachingEl.textContent = 'Select “What’s my plan?” to compare moves checked by Stockfish.';
+      return;
+    }
+    const summary = document.createElement('p');
+    summary.textContent = coaching.summary;
+    coachingEl.append(summary);
+    if (coaching.warnings.length) {
+      const warnings = document.createElement('ul');
+      for (const warning of coaching.warnings) {
+        const item = document.createElement('li');
+        item.textContent = warning;
+        warnings.append(item);
+      }
+      coachingEl.append(warnings);
+      const caution = document.createElement('p');
+      caution.textContent = 'An attacked piece may be defended. Check the engine line before reacting.';
+      coachingEl.append(caution);
+    }
+    coaching.plans.forEach((plan, index) => {
+      const card = document.createElement('article');
+      card.className = `plan-card${index === activePlan ? ' active' : ''}`;
+      const title = document.createElement('h3');
+      title.textContent = `Option ${index + 1} · ${plan.san}`;
+      card.append(title);
+      const continuation = plan.steps[2];
+      for (const text of [plan.explanation,
+        plan.reply ? `Expected reply: ${plan.reply.side} plays ${plan.reply.san} (${plan.reply.move.slice(0,2)} → ${plan.reply.move.slice(2,4)}).` : (plan.ends_game ? 'The game ends after this move.' : 'No reply returned at this search depth.'),
+        continuation ? `Then consider ${continuation.san} (${continuation.move.slice(0,2)} → ${continuation.move.slice(2,4)}), if they follow this line.` : '',
+        `Engine line: ${plan.line}`, `Evaluation: ${plan.evaluation} · depth ${plan.depth}`]) {
+        if (!text) continue;
+        const paragraph = document.createElement('p');
+        paragraph.textContent = text;
+        card.append(paragraph);
+      }
+      const show = document.createElement('button');
+      show.type = 'button';
+      show.textContent = index === activePlan ? 'Highlighted on board' : 'Highlight this option';
+      show.setAttribute('aria-pressed', String(index === activePlan));
+      show.addEventListener('click', () => {
+        activePlan = index;
+        render();
+        renderCoaching();
+      });
+      card.append(show);
+      coachingEl.append(card);
+    });
+    coachingMetaEl.textContent = coaching.plans.length
+      ? `${coaching.engine} · Blue outline: your move. Red dashed outline: expected reply. Engine lines can change as the search deepens.`
+      : '';
   }
 
   function render() {
@@ -166,14 +255,24 @@
       const button = document.createElement('button');
       button.type = 'button';
       button.className = `square ${(rank+file)%2 ? 'light':'dark'}`;
+      const plan = coaching?.plans[activePlan];
+      if (plan && [plan.move.slice(0,2), plan.move.slice(2,4)].includes(square)) button.classList.add('plan');
+      if (plan?.reply && [plan.reply.move.slice(0,2), plan.reply.move.slice(2,4)].includes(square)) button.classList.add('reply');
       if (square === selected) button.classList.add('selected');
       if (selected && game.legal_moves.some(m => m.startsWith(selected+square))) button.classList.add('target');
       button.dataset.square = square;
       button.setAttribute('aria-label', `${square} ${game.pieces[square] || 'empty'}`);
       const span = document.createElement('span');
-      span.className = 'piece';
+      const piece = game.pieces[square];
+      span.className = `piece ${piece === piece?.toUpperCase() ? 'white-piece' : 'black-piece'}`;
       span.textContent = glyphs[game.pieces[square]] || '';
       button.append(span);
+      if (file === 0 || rank === 1) {
+        const coordinate = document.createElement('small');
+        coordinate.className = 'coordinate';
+        coordinate.textContent = file === 0 ? (rank === 1 ? 'a1' : String(rank)) : files[file];
+        button.append(coordinate);
+      }
       boardEl.append(button);
     }
     movesEl.textContent = game.moves.length ? game.moves.map((m,i) => i%2===0 ? `${Math.floor(i/2)+1}. ${m}` : m).join(' ') : 'No moves yet. Select a piece to begin.';
@@ -183,18 +282,27 @@
   async function action(name, args={}) {
     if (busy) return;
     busy = true;
+    document.querySelectorAll('.controls button, .controls input').forEach(el => { el.disabled = true; });
     statusEl.textContent = name === 'play_move' ? 'Stockfish is thinking…' : 'Working…';
     try {
       update(await call(name,args));
       statusEl.textContent = '';
+      if (name === 'play_move' && localCoachEl.checked) {
+        statusEl.textContent = 'Checking your next plans…';
+        update(await call('coach_position'));
+        statusEl.textContent = '';
+      }
       if (name === 'play_move' && autoCoachEl.checked) await askChatGPT();
     } catch (error) {
       statusEl.textContent = error.message || String(error);
-    } finally { busy = false; }
+    } finally {
+      busy = false;
+      document.querySelectorAll('.controls button, .controls input').forEach(el => { el.disabled = false; });
+    }
   }
 
   boardEl.addEventListener('click', event => {
-    if (!game || busy) return;
+    if (!game || busy || game.turn !== 'White' || game.result !== '*') return;
     const square = event.target.closest('.square')?.dataset.square;
     if (!square) return;
     if (selected) {
@@ -213,8 +321,10 @@
   document.querySelector('#undo').addEventListener('click', () => action('undo_move'));
   document.querySelector('#new').addEventListener('click', () => { if (confirm('Archive this game and start a new one?')) action('new_game'); });
   document.querySelector('#analyze').addEventListener('click', () => action('analyze_position',{depth:10}));
+  document.querySelector('#coach').addEventListener('click', () => action('coach_position'));
   helpEl.addEventListener('click', () => { if (!busy) askChatGPT(); });
   action('get_game');
 </script>
 </body>
 </html>
+

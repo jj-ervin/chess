@@ -19,6 +19,12 @@ The same server exposes `http://127.0.0.1:8787/mcp` with `get_game`, `play_move`
 
 Inside ChatGPT, the board has **Ask ChatGPT** for coaching on the current position without typing the moves. Turn on **Coach after each move** to request advice automatically after each Stockfish reply. These controls use ChatGPT's in-chat app bridge and appear only on the board embedded in a ChatGPT conversation.
 
+## Coaching on the board
+
+Select **What’s my plan?** in either the local browser or the embedded ChatGPT board. It compares up to two Stockfish candidate moves, explains the first move, lists attacked pieces, and shows the expected reply and continuation. Choose **Highlight this option** to mark your move in blue and the expected reply with a red dashed outline. These outlines show square locations on the current board. Turn on **Show plans after each turn** to refresh the coaching automatically after Black replies.
+
+The explanations come from board facts and Stockfish lines at depth 12. The expected reply is a prediction, and deeper analysis can change the ranking. Attacked pieces can be defended or deliberately sacrificed. Evaluations use White’s perspective. The coaching is cleared whenever the position changes. Ask ChatGPT can provide conversational explanations using the new `coach_position` tool to verify the current position and candidate moves.
+
 For the connected launcher on this Windows setup, the private tunnel profile and verified ARM64 tunnel client live in `.tools/` and are ignored by Git. Create a **Restricted** runtime API key in [Platform Runtime API keys](https://platform.openai.com/settings/organization/api-keys) with **Tunnels Read + Use**. Copy it, then run `powershell -File .\save_runtime_key.ps1 -FromClipboard` once. This encrypts the key for the current Windows user in `.tools/`; it is never committed. Double-click `start_connected.cmd` to run the board and tunnel together. Close it with Ctrl+C. In ChatGPT Plugins, add a custom MCP server using the existing private **Local Chess** tunnel, then install the resulting private plugin and open its chess board tool in chat.
 
 ## Analyze a position
@@ -39,3 +45,4 @@ python .\analyze_fen.py --pgn my_game.pgn --ply 4
 ```
 
 `--ply 4` analyzes the position after four half-moves (two moves by each side). `example_game.pgn` is a sample file you can inspect or analyze.
+

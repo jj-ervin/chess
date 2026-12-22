@@ -7,6 +7,7 @@ from pathlib import Path
 from threading import Timer
 import webbrowser
 
+import chess.engine
 import uvicorn
 from mcp import types
 from mcp.server.lowlevel import Server
@@ -54,6 +55,8 @@ TOOLS = [
     tool("new_game", "Start new game", "Archive the current game and start a new one."),
     tool("analyze_position", "Analyze current position", "Use local Stockfish to evaluate the current game position and show the best move and main line.",
          {"depth": {"type": "integer", "minimum": 1, "maximum": 20}}, read_only=True),
+    tool("coach_position", "What's my plan?", "Compare two Stockfish-checked moves, explanations, threats, and expected replies for the current position. Does not play a move.",
+         {"depth": {"type": "integer", "minimum": 1, "maximum": 20}}, read_only=True),
 ]
 
 
@@ -85,6 +88,8 @@ def run_action(name: str, args: dict) -> dict:
         return service.new_game()
     if name == "analyze_position":
         return {"game": service.snapshot(), "analysis": service.analyze(args.get("depth", 10))}
+    if name == "coach_position":
+        return service.coach(args.get("depth", 12))
     raise ValueError(f"Unknown tool: {name}")
 
 
@@ -98,7 +103,7 @@ async def call_tool(name: str, arguments: dict):
             structuredContent=result,
             isError=False,
         )
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, chess.engine.EngineError) as exc:
         return types.CallToolResult(
             content=[types.TextContent(type="text", text=str(exc))],
             isError=True,
@@ -120,12 +125,12 @@ async def api_action(request: Request):
     try:
         body = await request.json()
         name = request.path_params["action"]
-        if name not in {"play_move", "undo_move", "new_game", "analyze_position"}:
+        if name not in {"play_move", "undo_move", "new_game", "analyze_position", "coach_position"}:
             return JSONResponse({"error": "Unknown action"}, status_code=404)
         async with lock:
             result = await asyncio.to_thread(run_action, name, body)
         return JSONResponse(result)
-    except (ValueError, KeyError, OSError) as exc:
+    except (ValueError, KeyError, OSError, chess.engine.EngineError) as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
 
 
@@ -170,3 +175,4 @@ if __name__ == "__main__":
     if os.environ.get("OPEN_CHESS_BROWSER") == "1":
         Timer(1.5, lambda: webbrowser.open("http://127.0.0.1:8787/board")).start()
     uvicorn.run(app, host="127.0.0.1", port=8787)
+

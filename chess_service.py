@@ -139,3 +139,73 @@ class ChessService:
                 "best_move": board.san(info["pv"][0]) if info.get("pv") else None,
                 "main_line": board.variation_san(info["pv"]) if info.get("pv") else None,
             }
+
+    def coach(self, depth: int = 12) -> dict:
+        """Explain two engine candidates, tied to an immutable game snapshot."""
+        if not isinstance(depth, int) or not 1 <= depth <= 20:
+            raise ValueError("Depth must be between 1 and 20")
+        with self.lock:
+            game = self.snapshot()
+            board = self.game.end().board()
+        coaching = {"fen": board.fen(), "plans": [], "warnings": [],
+                    "engine": "Stockfish", "depth": depth}
+        if board.is_game_over():
+            coaching["summary"] = f"Game over ({board.result()}). Review the moves or start a new game."
+            return {"game": game, "coaching": coaching}
+        side = "White" if board.turn else "Black"
+        coaching["summary"] = f"{side} to move. Compare the engine options before choosing your plan."
+        if board.is_check():
+            coaching["warnings"].append(f"{side} is in check. Your next move must answer the check.")
+        for square, piece in sorted(board.piece_map().items()):
+            if piece.color != board.turn or piece.piece_type == chess.KING:
+                continue
+            for attacker in sorted(board.attackers(not board.turn, square)):
+                enemy = board.piece_at(attacker)
+                coaching["warnings"].append(
+                    f"{'Black' if enemy.color == chess.BLACK else 'White'} "
+                    f"{chess.piece_name(enemy.piece_type)} on {chess.square_name(attacker)} "
+                    f"attacks your {chess.piece_name(piece.piece_type)} on {chess.square_name(square)}."
+                )
+        with chess.engine.SimpleEngine.popen_uci(engine_path(None), timeout=20) as engine:
+            lines = engine.analyse(board, chess.engine.Limit(depth=depth), multipv=2)
+            coaching["engine"] = engine.id.get("name", "Stockfish")
+        for info in lines:
+            pv = info.get("pv", [])[:4]
+            if not pv:
+                continue
+            move = pv[0]
+            piece = board.piece_at(move.from_square)
+            source, target = chess.square_name(move.from_square), chess.square_name(move.to_square)
+            after = board.copy()
+            after.push(move)
+            explanation = f"Move your {chess.piece_name(piece.piece_type)} from {source} to {target}."
+            if board.is_castling(move):
+                explanation = "Castle to move your king toward the corner and bring your rook toward the center."
+            elif board.is_capture(move):
+                captured = board.piece_at(move.to_square)
+                captured_name = chess.piece_name(captured.piece_type) if captured else "pawn"
+                explanation += f" This captures the {captured_name} on {target}." if captured else " This captures a pawn en passant."
+            elif piece.piece_type in (chess.KNIGHT, chess.BISHOP) and chess.square_rank(move.from_square) in (0, 7):
+                explanation += " Develop this piece so it can take part in the game."
+            elif piece.piece_type == chess.PAWN and chess.square_file(move.to_square) in (3, 4):
+                explanation += " This pawn occupies a central file."
+            if move.promotion:
+                explanation += f" Promote to a {chess.piece_name(move.promotion)}."
+            if after.is_check():
+                explanation += " This gives check."
+            steps = []
+            replay = board.copy()
+            for candidate in pv:
+                steps.append({"move": candidate.uci(), "san": replay.san(candidate),
+                              "side": "White" if replay.turn else "Black"})
+                replay.push(candidate)
+            coaching["plans"].append({
+                "move": move.uci(), "san": board.san(move), "explanation": explanation,
+                "reply": steps[1] if len(steps) > 1 else None,
+                "ends_game": after.is_game_over(),
+                "line": board.variation_san(pv), "steps": steps,
+                "evaluation": format_score(info["score"]) if "score" in info else "unknown",
+                "depth": info.get("depth", depth),
+            })
+        return {"game": game, "coaching": coaching}
+
