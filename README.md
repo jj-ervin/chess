@@ -1,10 +1,21 @@
 # Chess tools
 
-Local chess utilities using Python, python-chess, and Stockfish. Lichess is not required.
+Local chess utilities and a playable browser board using Python, python-chess, and Stockfish. Lichess is not required. The board saves moves as PGN automatically and exposes the current game to ChatGPT through MCP.
 
 ## Setup
 
 Install `python-chess` with `python -m pip install python-chess`. Set `STOCKFISH_EXECUTABLE` to the full path of your Stockfish executable, or add its folder to `PATH`. You can also pass `--engine` to the analyzer. The analyzer has a fallback path for the original local Windows setup.
+
+For the browser app on Windows, create its environment once:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+Double-click `start_chess.cmd` to open the board, or run `.\.venv\Scripts\python.exe app.py` and visit `http://127.0.0.1:8787/board`. Keep the server window open while playing. Move by selecting a piece and then a destination square. The current game is saved to `data/current_game.pgn` after each move. Starting a new game archives the previous game under `data/games/`. Those personal game files are ignored by Git.
+
+The same server exposes `http://127.0.0.1:8787/mcp` with `get_game`, `play_move`, `undo_move`, `new_game`, and `analyze_position` tools plus an interactive board resource. A private Secure MCP Tunnel can connect it to ChatGPT without opening an inbound port. ChatGPT connection requires a configured tunnel and local `tunnel-client` process; the browser board works without them. See [OpenAI's Secure MCP Tunnel guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) for tunnel setup and ChatGPT plugin connection.
 
 ## Analyze a position
 
