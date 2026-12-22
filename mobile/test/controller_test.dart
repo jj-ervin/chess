@@ -88,4 +88,19 @@ void main() {
     await store.write(snapshot);
     expect(await store.read(), snapshot);
   });
+
+  test('a failed save pauses Black and allows a consistent retry', () async {
+    final store = MemoryStore()..failWrites = true;
+    final engine = FakeEngine();
+    final controller = GameController(engine: engine, store: store);
+    await controller.initialize();
+    await controller.play('e2e4');
+    expect(engine.searches, 0);
+    expect(controller.error, contains('Could not save'));
+    store.failWrites = false;
+    await controller.retryReply();
+    expect(controller.game.moves, ['e2e4', 'e7e5']);
+    expect((store.snapshot!['current'] as Map)['moves'], controller.game.moves);
+    controller.dispose();
+  });
 }

@@ -32,9 +32,10 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final controller = GameController(engine: FakeEngine(), store: MemoryStore());
-    await tester.pumpWidget(MediaQuery(data: const MediaQueryData(textScaler: TextScaler.linear(1.6)),
-      child: ChessCoachApp(controller: controller)));
+    await tester.pumpWidget(ChessCoachApp(controller: controller));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('square-a1')), findsOneWidget);
     expect(tester.takeException(), isNull);

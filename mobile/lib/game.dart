@@ -24,7 +24,7 @@ List<Map<String, dynamic>> legalMoveDetails(chess.Chess board) => [
     'san': board.move_to_san(move),
     'captured': move.captured?.name,
     if (move.promotion != null) 'promotion': move.promotion!.name,
-    'flags': chess.Chess.BITS.entries.where((flag) => move.flags & flag.value != 0)
+    'flags': chess.Chess.BITS.entries.where((flag) => (move.flags & flag.value) != 0)
         .map((flag) => chess.Chess.FLAGS[flag.key]!).join(),
   },
 ];
@@ -39,6 +39,7 @@ class ChessGame {
       throw const FormatException('Invalid saved starting position');
     }
     board = chess.Chess.fromFEN(startFen);
+    board.header.addAll({'Event': 'Chess Coach', 'White': 'You', 'Black': 'Stockfish', 'Result': '*'});
   }
 
   factory ChessGame.fromJson(Map<String, dynamic> json) {
@@ -55,8 +56,8 @@ class ChessGame {
   List<Map<String, dynamic>> get legalMoves => legalMoveDetails(board);
 
   String get result {
-    if (board.in_checkmate) return whiteToMove ? '0–1' : '1–0';
-    if (board.in_draw) return '½–½';
+    if (board.in_checkmate) return whiteToMove ? '0-1' : '1-0';
+    if (board.in_draw) return '1/2-1/2';
     return '*';
   }
 
@@ -65,6 +66,7 @@ class ChessGame {
       throw StateError('The move $move is illegal in this position');
     }
     _moves.add(move);
+    board.header['Result'] = result;
   }
 
   void undoTurn() {
@@ -75,6 +77,7 @@ class ChessGame {
       board.undo();
       _moves.removeLast();
     }
+    board.header['Result'] = result;
   }
 
   Map<String, dynamic> toJson() => {'startFen': startFen, 'moves': _moves.toList()};

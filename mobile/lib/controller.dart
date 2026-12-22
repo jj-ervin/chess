@@ -56,6 +56,7 @@ class GameController extends ChangeNotifier {
       ready = true;
       if (!restoreFailed && !game.whiteToMove && !game.board.game_over) {
         await _reply();
+        if (autoCoach && !game.board.game_over) await _coach();
       }
     });
   }

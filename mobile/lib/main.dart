@@ -153,8 +153,10 @@ class _GameScreenState extends State<GameScreen> {
     final moves = c.game.san;
     final destinations = c.game.legalMoves.where((move) => move['from'] == selected)
         .map((move) => move['to'] as String).toSet();
-    final turn = c.game.board.game_over ? 'Game over · ${c.game.result}'
-        : c.busy ? c.status : c.game.whiteToMove ? 'Your turn · White' : 'Black’s turn';
+    final turn = c.busy ? c.status
+        : !c.ready ? 'Stockfish unavailable · reopen the app to retry'
+        : c.game.board.game_over ? 'Game over · ${c.game.result}'
+        : c.game.whiteToMove ? 'Your turn · White' : 'Black’s turn';
     return Scaffold(
       appBar: AppBar(title: const Text('Chess Coach'), actions: [
         IconButton(tooltip: 'About and licenses', onPressed: about, icon: const Icon(Icons.info_outline)),
@@ -195,7 +197,7 @@ class _GameScreenState extends State<GameScreen> {
           for (var index = 0; index < c.plans.length; index++) PlanCard(plan: c.plans[index],
             selected: c.selectedPlan == index, onSelect: () => c.highlightPlan(index)),
           const SizedBox(height: 20),
-          DropdownButtonFormField<int>(initialValue: c.skill,
+          DropdownButtonFormField<int>(key: ValueKey('skill-${c.skill}'), initialValue: c.skill,
             decoration: const InputDecoration(labelText: 'Opponent strength', border: OutlineInputBorder()),
             items: const [DropdownMenuItem(value: 2, child: Text('Beginner')),
               DropdownMenuItem(value: 5, child: Text('Casual')),

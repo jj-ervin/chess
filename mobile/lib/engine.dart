@@ -77,6 +77,10 @@ class NativeChessEngine implements ChessEngine {
     } finally {
       engine.state.removeListener(stateChanged);
     }
+    if (_closed) {
+      engine.dispose();
+      throw StateError('The engine was closed');
+    }
     _subscription = engine.stdout.listen((line) {
       final candidate = EngineLine.parse(line);
       if (candidate != null && _searching) {

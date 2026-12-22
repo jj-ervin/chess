@@ -18,6 +18,8 @@ void main() {
     expect(ep.board.get('d6')?.type.name, 'p');
     for (final promotion in ['q', 'r', 'b', 'n']) {
       final game = ChessGame(startFen: '7k/P7/8/8/8/8/8/7K w - - 0 1');
+      expect(game.legalMoves.where((move) => move['from'] == 'a7').map(moveUci),
+        containsAll(['a7a8q', 'a7a8r', 'a7a8b', 'a7a8n']));
       game.play('a7a8$promotion');
       expect(game.board.get('a8')?.type.name, promotion);
     }
@@ -27,6 +29,7 @@ void main() {
     final game = ChessGame(startFen: '7k/5K2/6Q1/8/8/8/8/8 w - - 0 1');
     game.play('g6g7');
     expect(game.board.in_checkmate, isTrue);
+    expect(game.board.pgn(), contains('1-0'));
     game.undoTurn();
     expect(game.moves, isEmpty);
     expect(game.board.fen, game.startFen);
