@@ -103,4 +103,19 @@ void main() {
     expect((store.snapshot!['current'] as Map)['moves'], controller.game.moves);
     controller.dispose();
   });
+
+  test('ChatGPT packet includes exact state and clears old engine lines', () async {
+    final controller = GameController(engine: FakeEngine(), store: MemoryStore());
+    await controller.initialize();
+    await controller.coach();
+    final packet = controller.chatPacket();
+    expect(packet, contains(controller.game.board.fen));
+    expect(packet, contains('Candidate 1:'));
+    expect(packet, contains('Depth 12'));
+    await controller.play('e2e4');
+    expect(controller.chatPacket(), contains('e2e4 e7e5'));
+    expect(controller.chatPacket(), isNot(contains('Candidate 1:')));
+    expect(controller.chatPacket(), contains('No engine analysis is included'));
+    controller.dispose();
+  });
 }

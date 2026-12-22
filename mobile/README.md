@@ -2,7 +2,9 @@
 
 The active development target is the Android app. Flutter renders the board and coaching controls. Stockfish runs through native FFI on the device. Chess rules and game history use Dart. Playing, coaching, and saving work offline.
 
-The first version supports White against four Stockfish skill settings, legal tap-to-move input, all four promotions, turn undo, current-game recovery, up to 50 archived games, PGN copying, and two engine-checked candidate plans with expected replies and board highlights. Coaching uses facts and short engine continuations. Conversational language-model coaching is a later feature.
+The first version supports White against four Stockfish skill settings, legal tap-to-move input, all four promotions, turn undo, current-game recovery, up to 50 archived games, PGN copying, and two engine-checked candidate plans with expected replies and board highlights. Coaching uses facts and short engine continuations.
+
+**Copy for ChatGPT** copies the exact FEN, move history, PGN, and engine lines for the current position. If needed, it requests a coaching search first. Paste this packet into ChatGPT for a conversational explanation. Missing engine output is explicitly labeled. Automatic exchange through an MCP connection is a later integration.
 
 ## Build
 

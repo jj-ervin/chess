@@ -29,6 +29,31 @@ class GameController extends ChangeNotifier {
   bool get canPlay => ready && !busy && !restoreFailed && game.whiteToMove && !game.board.game_over;
   CoachingPlan? get activePlan => plans.isEmpty ? null : plans[selectedPlan];
 
+  String chatPacket() {
+    final packet = StringBuffer()
+      ..writeln('Coach me on this chess game. I play White against Stockfish.')
+      ..writeln('Current FEN: ${game.board.fen}')
+      ..writeln('Moves in UCI notation: ${game.moves.join(' ')}')
+      ..writeln('PGN:\n${game.board.pgn()}');
+    final currentPlans = plans.where((plan) => plan.fen == game.board.fen).toList();
+    if (currentPlans.isEmpty) {
+      packet.writeln('No engine analysis is included for this position.');
+    } else {
+      packet.writeln('Stockfish lines checked for this exact position. Evaluations use White’s perspective.');
+      for (final plan in currentPlans) {
+        packet.writeln('Candidate ${plan.engineLine.rank}: ${plan.engineLine.moves.join(' ')}. '
+          '${plan.engineLine.evaluation}. Depth ${plan.engineLine.depth}.');
+      }
+      for (final warning in warnings) {
+        packet.writeln(warning);
+      }
+    }
+    packet.writeln('Explain strategic choices and expected replies in plain language. '
+      'Ask for fresh engine output before recommending an unverified tactical line. '
+      'Do not make a move for me.');
+    return packet.toString();
+  }
+
   Future<void> initialize() async {
     await _run(() async {
       try {

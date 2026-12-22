@@ -129,6 +129,16 @@ class _GameScreenState extends State<GameScreen> {
       ]);
   }
 
+  Future<void> copyForChatGPT() async {
+    if (c.plans.isEmpty && c.canPlay) await c.coach();
+    if (!mounted) return;
+    await Clipboard.setData(ClipboardData(text: c.chatPacket()));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Game data copied. Paste it into ChatGPT.'),
+    ));
+  }
+
   void savedGames() {
     showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (context) => SafeArea(
       child: DraggableScrollableSheet(expand: false, initialChildSize: .6,
@@ -196,6 +206,8 @@ class _GameScreenState extends State<GameScreen> {
           ))),
           for (var index = 0; index < c.plans.length; index++) PlanCard(plan: c.plans[index],
             selected: c.selectedPlan == index, onSelect: () => c.highlightPlan(index)),
+          TextButton.icon(onPressed: c.busy || c.restoreFailed ? null : copyForChatGPT,
+            icon: const Icon(Icons.copy), label: const Text('Copy for ChatGPT')),
           const SizedBox(height: 20),
           DropdownButtonFormField<int>(key: ValueKey('skill-${c.skill}'), initialValue: c.skill,
             decoration: const InputDecoration(labelText: 'Opponent strength', border: OutlineInputBorder()),
