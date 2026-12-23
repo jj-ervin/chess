@@ -285,7 +285,7 @@
           </div>
         </div>
         <div class="controls">
-          <button id="discuss">Discuss strategy</button
+          <button id="discuss">Talk through this position</button
           ><button id="test" class="secondary">Test a move</button
           ><button id="return" class="secondary" hidden>Return to game</button
           ><button id="undo" class="secondary">Undo turn</button
@@ -304,19 +304,31 @@
       </section>
       <section>
         <div class="panel">
-          <h2>Position and ideas</h2>
-          <div id="analysis">
-            Discuss the position to get a checked Stockfish line and talk
-            through your plan.
-          </div>
+          <h2>Talk through your plan</h2>
           <ul id="threats"></ul>
-          <label class="field" for="question"
-            >What would you like to explore?</label
-          ><input
-            id="question"
-            type="text"
-            placeholder="Could I get my knight behind those pawns?"
-          />
+          <form id="coach-form">
+            <label class="field" for="question"
+              >Tell me your idea or ask a question</label
+            >
+            <textarea
+              id="question"
+              rows="3"
+              enterkeyhint="send"
+              placeholder="I want to get a knight behind their pawns. How could I build toward that?"
+            ></textarea>
+            <div class="controls">
+              <button id="ask" type="submit">Ask coach</button>
+            </div>
+          </form>
+          <p id="coach-status" role="status" aria-live="polite">
+            Your coach replies in this ChatGPT conversation.
+          </p>
+          <details>
+            <summary>Stockfish line</summary>
+            <div id="analysis">
+              Engine details appear here when we check a move or position.
+            </div>
+          </details>
           <p class="muted">
             Blue outlines show the engine move. Red dashes show its expected
             reply.
@@ -453,7 +465,7 @@
             const host = await rpc(
               "ui/initialize",
               {
-                appInfo: { name: "chess", version: "0.1.0" },
+                appInfo: { name: "chess", version: "0.2.0" },
                 appCapabilities: {
                   availableDisplayModes: ["inline", "fullscreen"],
                 },
@@ -652,25 +664,56 @@
         $("#test").disabled = busy || !!preview || game.result !== "*";
         $("#resume").disabled = busy || !game.archives.length;
       }
-      async function sendCoachingQuestion() {
+      async function sendCoachingQuestion(automatic = false) {
         if (!inChat) {
-          $("#status").textContent =
+          $("#coach-status").textContent =
             "Open the Chess plugin in ChatGPT to discuss this position.";
-          return;
+          return false;
         }
         shareContext();
-        const question =
-          $("#question").value.trim() ||
-          "Help me form a plan that fits my playing style. Explain the threats, tradeoffs, and expected replies, then help me test an idea.";
-        const text = `${question}\nUse our Chess tools to read the current game and strategy notes. Current revision ${game.revision}. ${preview ? `We are testing ${preview.tested_line.join(" ")}. Use test_line to continue exploring this practice variation.` : "Use Stockfish analysis for tactical suggestions."} Keep this discussion in our current conversation and do not play a move until I choose it.`;
+        const lastWhiteIndex =
+          game.moves.length % 2 === 0
+            ? game.moves.length - 2
+            : game.moves.length - 1;
+        const lastReply = game.moves[lastWhiteIndex + 1];
+        const text = automatic
+          ? `I played ${game.moves[lastWhiteIndex] || "my move"}.${lastReply ? ` Black replied ${lastReply}.` : ""} ${game.result === "*" ? "Let's keep working on my plan." : "The game finished. Let's talk about how my plan worked."}`
+          : $("#question").value.trim() ||
+            (preview
+              ? `Let's talk through my idea: ${preview.tested_line.join(" ")}.`
+              : "Let's talk through my plan for this position.");
         await rpc("ui/message", {
           role: "user",
           content: [{ type: "text", text }],
           _meta: { "openai/message": { target: "active", send: true } },
         });
-        $("#question").value = "";
+        if (!automatic) $("#question").value = "";
+        // Return attention to the conversation after a user asks the coach.
+        rpc("ui/request-display-mode", { mode: "inline" }, 1500).catch(
+          () => {},
+        );
+        return true;
       }
-      async function perform(name, args = {}, discuss = false) {
+      async function askCoach() {
+        if (busy || !game) return;
+        busy = true;
+        render();
+        $("#coach-status").textContent = "Sending your question…";
+        try {
+          if (await sendCoachingQuestion()) {
+            $("#coach-status").textContent =
+              "Sent. Continue the conversation with your coach in chat.";
+          }
+        } catch (error) {
+          $("#coach-status").textContent =
+            error.message ||
+            "Could not reach the coach. Your question is still here.";
+        } finally {
+          busy = false;
+          render();
+        }
+      }
+      async function perform(name, args = {}) {
         if (busy) return;
         busy = true;
         render();
@@ -688,8 +731,8 @@
               update(
                 await call("analyze_position", { revision: game.revision }),
               );
-            await sendCoachingQuestion();
-          } else if (discuss) await sendCoachingQuestion();
+            await sendCoachingQuestion(true);
+          }
           $("#status").textContent = "";
         } catch (error) {
           $("#status").textContent = error.message || String(error);
@@ -747,16 +790,17 @@
           $("#promotion").close(event.target.dataset.promotion);
       });
       $("#cancel-promotion").onclick = () => $("#promotion").close("");
-      $("#discuss").onclick = () =>
-        preview
-          ? (async () => {
-              try {
-                await sendCoachingQuestion();
-              } catch (error) {
-                $("#status").textContent = error.message;
-              }
-            })()
-          : perform("analyze_position", { revision: game.revision }, true);
+      $("#discuss").onclick = askCoach;
+      $("#coach-form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        askCoach();
+      });
+      $("#question").addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+          event.preventDefault();
+          askCoach();
+        }
+      });
       $("#test").onclick = () => {
         testing = !testing;
         selected = null;

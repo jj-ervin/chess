@@ -12,6 +12,7 @@
     "esbuild": "^0.27.3"
   },
   "devDependencies": {
+    "jsdom": "^26.1.0",
     "prettier": "^3.7.4",
     "stockfish": "^19.0.2"
   }

@@ -27,11 +27,22 @@ test("MCP discovery, tools, resource, and game calls expose the shared board", a
   );
   const resource = await (
     await handleRequest(
+      request("resources/read", { uri: "ui://chess/board-v2.html" }),
+      env,
+    )
+  ).json();
+  assert.match(resource.result.contents[0].text, /Ask coach/);
+  assert.equal(
+    resource.result.contents[0]._meta["openai/ui"].preferredDisplayMode,
+    "inline",
+  );
+  const previousResource = await (
+    await handleRequest(
       request("resources/read", { uri: "ui://chess/board.html" }),
       env,
     )
   ).json();
-  assert.match(resource.result.contents[0].text, /Discuss strategy/);
+  assert.match(previousResource.result.contents[0].text, /Ask coach/);
   const game = await (
     await handleRequest(
       request("tools/call", { name: "get_game", arguments: {} }),

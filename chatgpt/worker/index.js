@@ -3,7 +3,7 @@ import { tools, instructions } from "./tools.js";
 import { runAction } from "./actions.js";
 import { GameError } from "./game.js";
 
-const resourceURI = "ui://chess/board.html";
+const resourceURI = "ui://chess/board-v2.html";
 const mimeType = "text/html;profile=mcp-app";
 const origin = "https://chess-strategy-board.candidcookie1.chatgpt.site";
 const json = (data, status = 200) =>
@@ -117,7 +117,7 @@ export async function handleRequest(request, env, engine) {
     return respond({
       supportedVersions: ["2026-07-28"],
       capabilities: { tools: {}, resources: {} },
-      serverInfo: { name: "chess", version: "0.1.0" },
+      serverInfo: { name: "chess", version: "0.2.0" },
       instructions,
     });
   }
@@ -125,7 +125,7 @@ export async function handleRequest(request, env, engine) {
     return respond({
       protocolVersion: message.params?.protocolVersion || "2025-11-25",
       capabilities: { tools: {}, resources: {} },
-      serverInfo: { name: "chess", version: "0.1.0" },
+      serverInfo: { name: "chess", version: "0.2.0" },
       instructions,
     });
   }
@@ -144,19 +144,19 @@ export async function handleRequest(request, env, engine) {
     });
   if (
     message.method === "resources/read" &&
-    message.params?.uri === resourceURI
+    [resourceURI, "ui://chess/board.html"].includes(message.params?.uri)
   ) {
     return respond({
       contents: [
         {
-          uri: resourceURI,
+          uri: message.params.uri,
           mimeType,
           text: boardHTML,
           _meta: {
             ui: { csp: { connectDomains: [origin], resourceDomains: [] } },
             "openai/ui": {
               availableDisplayModes: ["inline", "fullscreen"],
-              preferredDisplayMode: "fullscreen",
+              preferredDisplayMode: "inline",
             },
             "openai/widgetDescription":
               "The shared chess practice board, checked engine analysis, and saved personal strategy.",
