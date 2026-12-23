@@ -1,6 +1,6 @@
 # Chess tools
 
-Active development focuses on the [Android Flutter app](mobile/README.md), which runs Stockfish and coaching on the phone. The local Python/browser tools below remain available for later desktop work.
+Active development focuses on our [hosted ChatGPT chess coach](chatgpt/README.md), with a shared board, Stockfish-checked variations, and persistent personal strategy notes. [Open Chess in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_sites_7be7843ed95c8191839ff4d677570526/app/open_board). The Android Flutter source is in `mobile/`, and the Python/browser tools below are retained for later desktop work.
 
 Local chess utilities and a playable browser board using Python, python-chess, and Stockfish. Lichess is not required. The board saves moves as PGN automatically and exposes the current game to ChatGPT through MCP.
 
