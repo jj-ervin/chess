@@ -323,7 +323,11 @@
   document.querySelector('#analyze').addEventListener('click', () => action('analyze_position',{depth:10}));
   document.querySelector('#coach').addEventListener('click', () => action('coach_position'));
   helpEl.addEventListener('click', () => { if (!busy) askChatGPT(); });
-  action('get_game');
+  if (location.protocol === 'file:') {
+    location.replace('http://127.0.0.1:8787/board');
+  } else {
+    action('get_game');
+  }
 </script>
 </body>
 </html>
